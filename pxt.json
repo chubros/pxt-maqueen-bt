@@ -1,0 +1,24 @@
+{
+    "name": "maqueen-bt",
+    "version": "1.0.0",
+    "description": "Maqueen Plus V2/V3 χωρίς ws2812b, ώστε να δουλεύει το Bluetooth (ασύρματο ανέβασμα και UART). Βασισμένο στην επέκταση της DFRobot.",
+    "license": "MIT",
+    "dependencies": {
+        "core": "*",
+        "ir": "github:dfrobot/pxt-dfrobot_ir#v1.0.5",
+        "matrixLidarDistance": "github:dfrobot/pxt-dfrobot_matrixlidardistancesensor#v1.1.2"
+    },
+    "files": [
+        "README.md",
+        "maqueen.ts",
+        "_locales/el/maqueenPlusV2-strings.json"
+    ],
+    "testFiles": [
+        "test.ts"
+    ],
+    "public": true,
+    "supportedTargets": [
+        "microbit"
+    ],
+    "preferredEditor": "tsprj"
+}
