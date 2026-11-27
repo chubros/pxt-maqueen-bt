@@ -1,12 +1,12 @@
-// Maqueen Εύκολα: απλά ελληνικά blocks σε στυλ SPIKE
+// Maqueen V3 EASY: απλά ελληνικά blocks σε στυλ SPIKE
 // Κρύβουν την αρχικοποίηση, το Bluetooth UART και τον LiDAR
 // Made by Chubros
 
 /**
  * Απλά blocks για το Maqueen Plus V3
  */
-//% weight=110 color="#f0561d" icon="" block="Maqueen Εύκολα"
-//% groups='["Κίνηση", "Αισθητήρες γραμμής", "Απόσταση", "Φώτα", "ChuFlash", "Ρυθμίσεις"]'
+//% weight=110 color="#f0561d" icon="" block="Maqueen V3 EASY"
+//% groups='["Κίνηση", "Αισθητήρες γραμμής", "Απόσταση", "Φως", "Φώτα", "ChuFlash", "Ρυθμίσεις"]'
 namespace maqueenEasy {
 
     export enum Kateythinsi {
@@ -182,6 +182,16 @@ namespace maqueenEasy {
         basic.pause(Math.max(0, sec) * 1000)
     }
 
+    /**
+     * Πόσο γρήγορα γυρίζει η ρόδα τώρα, σε cm ανά δευτερόλεπτο
+     */
+    //% block="ταχύτητα ρόδας %pl (cm/s)"
+    //% group="Κίνηση" weight=94
+    export function taxytitaRodas(pl: Plevra): number {
+        ensure()
+        return maqueenPlusV2.readRealTimeSpeed(pl == Plevra.Dexia ? maqueenPlusV2.DirectionType2.Right : maqueenPlusV2.DirectionType2.Left)
+    }
+
     // ---------- Αισθητήρες γραμμής ----------
 
     /**
@@ -253,6 +263,60 @@ namespace maqueenEasy {
             basic.pause(5)
         }
         stamata()
+    }
+
+    /**
+     * Πόσοι από τους 5 αισθητήρες βλέπουν μαύρο (0 έως 5)
+     */
+    //% block="πόσοι αισθητήρες βλέπουν μαύρο"
+    //% group="Αισθητήρες γραμμής" weight=85
+    export function posoiMavro(): number {
+        let n = 0
+        for (let i = 0; i < 5; i++) {
+            if (vlepeiMavro(i)) n++
+        }
+        return n
+    }
+
+    /**
+     * Αληθές όταν το ρομπότ είναι πάνω σε διασταύρωση ή σε χοντρή κάθετη γραμμή (4 ή 5 αισθητήρες στο μαύρο)
+     */
+    //% block="είναι σε διασταύρωση"
+    //% group="Αισθητήρες γραμμής" weight=84
+    export function diastavrosi(): boolean {
+        return posoiMavro() >= 4
+    }
+
+    /**
+     * Ακολουθεί τη γραμμή μέχρι την επόμενη διασταύρωση και σταματάει πάνω της
+     */
+    //% block="ακολούθησε τη γραμμή μέχρι διασταύρωση ταχύτητα %speed \\%"
+    //% speed.defl=40 speed.min=0 speed.max=100
+    //% group="Αισθητήρες γραμμής" weight=83
+    export function mexriDiastavrosi(speed: number): void {
+        // αν ξεκινάει πάνω σε διασταύρωση, πρώτα βγαίνει από αυτήν
+        let t0 = control.millis()
+        while (diastavrosi() && control.millis() - t0 < 1500) {
+            timoni(0, speed)
+            basic.pause(5)
+        }
+        while (!diastavrosi()) {
+            timoni(thesiGrammis() * 0.8, speed)
+            basic.pause(5)
+        }
+        stamata()
+    }
+
+    /**
+     * Δείχνει στην κάτω σειρά της οθόνης ποιοι αισθητήρες βλέπουν μαύρο
+     */
+    //% block="δείξε τους αισθητήρες γραμμής στην οθόνη"
+    //% group="Αισθητήρες γραμμής" weight=82
+    export function deixeGrammi(): void {
+        for (let i = 0; i < 5; i++) {
+            if (vlepeiMavro(i)) led.plot(i, 4)
+            else led.unplot(i, 4)
+        }
     }
 
     // ---------- Απόσταση (Matrix LiDAR) ----------
@@ -351,6 +415,129 @@ namespace maqueenEasy {
         while (!empodio(cm)) basic.pause(20)
     }
 
+    /**
+     * Αληθές όταν υπάρχει εμπόδιο σε αυτή την πλευρά πιο κοντά από τόσα cm
+     */
+    //% block="εμπόδιο %pl πιο κοντά από %cm cm"
+    //% cm.defl=10 cm.min=2 cm.max=20
+    //% group="Απόσταση" weight=77
+    export function empodioPlevra(pl: PlevraLidar, cm: number): boolean {
+        return apostasi(pl) < cm
+    }
+
+    /**
+     * Η απόσταση του πιο κοντινού εμποδίου από τις τρεις πλευρές (99 αν δεν βλέπει τίποτα)
+     */
+    //% block="κοντινότερο εμπόδιο (cm)"
+    //% group="Απόσταση" weight=76
+    export function kontinotero(): number {
+        return Math.min(apostasi(PlevraLidar.Mprosta), Math.min(apostasi(PlevraLidar.Aristera), apostasi(PlevraLidar.Dexia)))
+    }
+
+    /**
+     * Αληθές όταν από αυτή την πλευρά ο δρόμος είναι πιο ανοιχτός από την άλλη
+     */
+    //% block="πιο ελεύθερη πλευρά είναι η %pl"
+    //% group="Απόσταση" weight=75
+    export function eleytheri(pl: Plevra): boolean {
+        let a = apostasi(PlevraLidar.Aristera)
+        let d = apostasi(PlevraLidar.Dexia)
+        return pl == Plevra.Dexia ? d >= a : a > d
+    }
+
+    /**
+     * Ραντάρ: δείχνει στην οθόνη πόσο κοντά είναι τα εμπόδια αριστερά, μπροστά και δεξιά. Όσο ψηλότερη η στήλη, τόσο πιο κοντά.
+     */
+    //% block="δείξε το ραντάρ στην οθόνη"
+    //% group="Απόσταση" weight=74
+    export function radar(): void {
+        let vals = [apostasi(PlevraLidar.Aristera), apostasi(PlevraLidar.Mprosta), apostasi(PlevraLidar.Dexia)]
+        let cols = [[0, 1], [2], [3, 4]]
+        for (let k = 0; k < 3; k++) {
+            let level = vals[k] >= 99 ? 0 : Math.constrain(Math.ceil((22 - vals[k]) / 4), 1, 5)
+            for (let x of cols[k]) {
+                for (let y = 0; y < 5; y++) {
+                    if (4 - y < level) led.plot(x, y)
+                    else led.unplot(x, y)
+                }
+            }
+        }
+    }
+
+    /**
+     * Έτοιμη συμπεριφορά: πηγαίνει μπροστά και αποφεύγει μόνο του τα εμπόδια για τόσα δευτερόλεπτα
+     */
+    //% block="απόφυγε εμπόδια για %sec δευτερόλεπτα ταχύτητα %speed \\%"
+    //% sec.defl=20 speed.defl=40 speed.min=0 speed.max=100
+    //% group="Απόσταση" weight=73
+    export function apofygi(sec: number, speed: number): void {
+        let t0 = control.millis()
+        while (control.millis() - t0 < sec * 1000) {
+            if (empodio(12)) {
+                stamata()
+                fota(Fota.Ola, Xroma.Kitrino)
+                stripse(eleytheri(Plevra.Dexia) ? Plevra.Dexia : Plevra.Aristera, 60)
+            } else {
+                fota(Fota.Ola, Xroma.Prasino)
+                kinisou(Kateythinsi.Mprosta, speed)
+            }
+            basic.pause(20)
+        }
+        stamata()
+        fota(Fota.Ola, Xroma.Sbisto)
+    }
+
+    /**
+     * Έτοιμη συμπεριφορά: ακολουθεί το χέρι σου κρατώντας απόσταση περίπου 10 cm
+     */
+    //% block="ακολούθησε το χέρι για %sec δευτερόλεπτα"
+    //% sec.defl=20
+    //% group="Απόσταση" weight=72
+    export function akolouthiseXeri(sec: number): void {
+        let t0 = control.millis()
+        while (control.millis() - t0 < sec * 1000) {
+            let d = apostasi(PlevraLidar.Mprosta)
+            let a = apostasi(PlevraLidar.Aristera)
+            let r = apostasi(PlevraLidar.Dexia)
+            if (d >= 99 && a >= 99 && r >= 99) {
+                stamata()
+            } else {
+                let v = d >= 99 ? 0 : Math.constrain((d - 10) * 8, -60, 60)
+                let steer = 0
+                if (a < r - 2) steer = -40
+                else if (r < a - 2) steer = 40
+                if (Math.abs(d - 10) <= 1 && steer == 0) stamata()
+                else if (v == 0) timoni(steer > 0 ? 100 : -100, 30)
+                else timoni(v > 0 ? steer : -steer, v)
+            }
+            basic.pause(30)
+        }
+        stamata()
+    }
+
+    // ---------- Φως ----------
+
+    /**
+     * Πόσο φως βλέπει ο αισθητήρας φωτός αριστερά ή δεξιά (μεγαλύτερος αριθμός = περισσότερο φως)
+     */
+    //% block="φως %pl"
+    //% group="Φως" weight=72
+    export function fos(pl: Plevra): number {
+        ensure()
+        return maqueenPlusV2.readLightIntensity(pl == Plevra.Dexia ? maqueenPlusV2.DirectionType2.Right : maqueenPlusV2.DirectionType2.Left)
+    }
+
+    /**
+     * Αληθές όταν αυτή η πλευρά βλέπει περισσότερο φως από την άλλη
+     */
+    //% block="πιο φωτεινή πλευρά είναι η %pl"
+    //% group="Φως" weight=71
+    export function fwteinoteri(pl: Plevra): boolean {
+        let a = fos(Plevra.Aristera)
+        let d = fos(Plevra.Dexia)
+        return pl == Plevra.Dexia ? d > a : a >= d
+    }
+
     // ---------- Φώτα ----------
 
     /**
@@ -361,6 +548,41 @@ namespace maqueenEasy {
     export function fota(f: Fota, x: Xroma): void {
         ensure()
         maqueenPlusV2.setRgblLed(<maqueenPlusV2.DirectionType><number>f, <maqueenPlusV2.CarLightColors><number>x)
+    }
+
+    /**
+     * Φλας: αναβοσβήνει κίτρινο το φως της πλευράς τόσες φορές
+     */
+    //% block="φλας %pl %fores φορές"
+    //% fores.defl=3
+    //% group="Φώτα" weight=69
+    export function flas(pl: Plevra, fores: number): void {
+        let f = pl == Plevra.Dexia ? Fota.Dexi : Fota.Aristero
+        for (let i = 0; i < fores; i++) {
+            fota(f, Xroma.Kitrino)
+            basic.pause(250)
+            fota(f, Xroma.Sbisto)
+            basic.pause(250)
+        }
+    }
+
+    /**
+     * Φώτα περιπολικού (κόκκινο-μπλε) για τόσα δευτερόλεπτα
+     */
+    //% block="φώτα περιπολικού για %sec δευτερόλεπτα"
+    //% sec.defl=3
+    //% group="Φώτα" weight=68
+    export function peripoliko(sec: number): void {
+        let t0 = control.millis()
+        while (control.millis() - t0 < sec * 1000) {
+            fota(Fota.Aristero, Xroma.Kokkino)
+            fota(Fota.Dexi, Xroma.Mple)
+            basic.pause(200)
+            fota(Fota.Aristero, Xroma.Mple)
+            fota(Fota.Dexi, Xroma.Kokkino)
+            basic.pause(200)
+        }
+        fota(Fota.Ola, Xroma.Sbisto)
     }
 
     // ---------- ChuFlash ----------
