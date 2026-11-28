@@ -78,9 +78,51 @@ namespace maqueenEasy {
     let fwdIsCW = true      // αν το «μπροστά» του PID πάει πίσω, άλλαξέ το με το block ρυθμίσεων
     let rightIsPlus = true  // αν το «δεξιά» του PID στρίβει αριστερά, άλλαξέ το με το block ρυθμίσεων
     let lastPos = 0
+    let halted = false     // γίνεται true όταν πατηθεί ΣΤΟΠ στο ChuFlash
+    let userHandler: (entoli: string) => void = null
 
     // Το Bluetooth UART ξεκινάει μόνο του, για να δουλεύει το serial του ChuFlash
     bluetooth.startUartService()
+    // Στην εκκίνηση σταματάμε ό,τι είχε μείνει να γυρίζει (π.χ. μετά από reset)
+    maqueenPlusV2.controlMotorStop(maqueenPlusV2.MyEnumMotor.AllMotor)
+
+    function stopAll(): void {
+        maqueenPlusV2.controlMotorStop(maqueenPlusV2.MyEnumMotor.AllMotor)
+        maqueenPlusV2.pidControlStop()
+        maqueenPlusV2.patrolling(maqueenPlusV2.Patrolling.OFF)
+        maqueenPlusV2.setRgblLed(maqueenPlusV2.DirectionType.All, maqueenPlusV2.CarLightColors.Black)
+    }
+
+    // ΣΤΟΠ από το ChuFlash: σταματάει τις ρόδες και «παγώνει» όλα τα πορτοκαλί blocks
+    // μέχρι να πατηθεί «Από την αρχή» στο ChuFlash ή το reset του micro:bit
+    function halt(): void {
+        stopAll()
+        if (halted) return
+        halted = true
+        music.stopAllSounds()
+        bluetooth.uartWriteLine("STOPPED")
+        control.inBackground(function () {
+            while (true) {
+                maqueenPlusV2.controlMotorStop(maqueenPlusV2.MyEnumMotor.AllMotor)
+                basic.showIcon(IconNames.No, 0)
+                basic.pause(200)
+            }
+        })
+    }
+
+    // Όλες οι εντολές από το ChuFlash περνάνε από εδώ.
+    // STOP και RESET τα κάνει η επέκταση, όλα τα άλλα πάνε στο «όταν έρθει εντολή από ChuFlash».
+    bluetooth.onUartDataReceived(serial.delimiters(Delimiters.NewLine), function () {
+        let e = bluetooth.uartReadUntil(serial.delimiters(Delimiters.NewLine))
+        if (e == "STOP" || e == "stop" || e == "Stop") {
+            halt()
+        } else if (e == "RESET" || e == "reset" || e == "Reset") {
+            stopAll()
+            control.reset()
+        } else if (userHandler && !halted) {
+            userHandler(e)
+        }
+    })
 
     function ensure(): void {
         if (!ready) {
@@ -95,6 +137,7 @@ namespace maqueenEasy {
 
     function wheel(m: maqueenPlusV2.MyEnumMotor, v: number): void {
         // v από -100 έως 100, αρνητικό = πίσω
+        if (halted) return
         if (v >= 0) maqueenPlusV2.controlMotor(m, maqueenPlusV2.MyEnumDir.Forward, pct(v))
         else maqueenPlusV2.controlMotor(m, maqueenPlusV2.MyEnumDir.Backward, pct(v))
     }
@@ -108,6 +151,7 @@ namespace maqueenEasy {
     //% cm.defl=20 cm.min=1 cm.max=500
     //% group="Κίνηση" weight=100
     export function pigaine(kat: Kateythinsi, cm: number): void {
+        if (halted) return
         ensure()
         let forward = kat == Kateythinsi.Mprosta
         let cw = forward == fwdIsCW
@@ -123,6 +167,7 @@ namespace maqueenEasy {
     //% deg.defl=90 deg.min=1 deg.max=180
     //% group="Κίνηση" weight=99
     export function stripse(pl: Plevra, deg: number): void {
+        if (halted) return
         ensure()
         let d = Math.round(Math.constrain(Math.abs(deg), 1, 180))
         let right = pl == Plevra.Dexia
@@ -215,7 +260,7 @@ namespace maqueenEasy {
     //% a.defl=maqueenEasy.Aisthitiras.M
     //% group="Αισθητήρες γραμμής" weight=86
     export function perimeneMavro(a: Aisthitiras): void {
-        while (!vlepeiMavro(a)) basic.pause(5)
+        while (!halted && !vlepeiMavro(a)) basic.pause(5)
     }
 
     /**
@@ -258,7 +303,7 @@ namespace maqueenEasy {
     //% group="Αισθητήρες γραμμής" weight=87
     export function akolouthise(sec: number, speed: number): void {
         let t0 = control.millis()
-        while (control.millis() - t0 < sec * 1000) {
+        while (!halted && control.millis() - t0 < sec * 1000) {
             timoni(thesiGrammis() * 0.8, speed)
             basic.pause(5)
         }
@@ -296,11 +341,11 @@ namespace maqueenEasy {
     export function mexriDiastavrosi(speed: number): void {
         // αν ξεκινάει πάνω σε διασταύρωση, πρώτα βγαίνει από αυτήν
         let t0 = control.millis()
-        while (diastavrosi() && control.millis() - t0 < 1500) {
+        while (!halted && diastavrosi() && control.millis() - t0 < 1500) {
             timoni(0, speed)
             basic.pause(5)
         }
-        while (!diastavrosi()) {
+        while (!halted && !diastavrosi()) {
             timoni(thesiGrammis() * 0.8, speed)
             basic.pause(5)
         }
@@ -412,7 +457,7 @@ namespace maqueenEasy {
     //% cm.defl=10 cm.min=2 cm.max=20
     //% group="Απόσταση" weight=78
     export function perimeneEmpodio(cm: number): void {
-        while (!empodio(cm)) basic.pause(20)
+        while (!halted && !empodio(cm)) basic.pause(20)
     }
 
     /**
@@ -472,7 +517,7 @@ namespace maqueenEasy {
     //% group="Απόσταση" weight=73
     export function apofygi(sec: number, speed: number): void {
         let t0 = control.millis()
-        while (control.millis() - t0 < sec * 1000) {
+        while (!halted && control.millis() - t0 < sec * 1000) {
             if (empodio(12)) {
                 stamata()
                 fota(Fota.Ola, Xroma.Kitrino)
@@ -495,7 +540,7 @@ namespace maqueenEasy {
     //% group="Απόσταση" weight=72
     export function akolouthiseXeri(sec: number): void {
         let t0 = control.millis()
-        while (control.millis() - t0 < sec * 1000) {
+        while (!halted && control.millis() - t0 < sec * 1000) {
             let d = apostasi(PlevraLidar.Mprosta)
             let a = apostasi(PlevraLidar.Aristera)
             let r = apostasi(PlevraLidar.Dexia)
@@ -546,6 +591,7 @@ namespace maqueenEasy {
     //% block="φώτα %f %x"
     //% group="Φώτα" weight=70
     export function fota(f: Fota, x: Xroma): void {
+        if (halted) return
         ensure()
         maqueenPlusV2.setRgblLed(<maqueenPlusV2.DirectionType><number>f, <maqueenPlusV2.CarLightColors><number>x)
     }
@@ -558,7 +604,7 @@ namespace maqueenEasy {
     //% group="Φώτα" weight=69
     export function flas(pl: Plevra, fores: number): void {
         let f = pl == Plevra.Dexia ? Fota.Dexi : Fota.Aristero
-        for (let i = 0; i < fores; i++) {
+        for (let i = 0; i < fores && !halted; i++) {
             fota(f, Xroma.Kitrino)
             basic.pause(250)
             fota(f, Xroma.Sbisto)
@@ -574,7 +620,7 @@ namespace maqueenEasy {
     //% group="Φώτα" weight=68
     export function peripoliko(sec: number): void {
         let t0 = control.millis()
-        while (control.millis() - t0 < sec * 1000) {
+        while (!halted && control.millis() - t0 < sec * 1000) {
             fota(Fota.Aristero, Xroma.Kokkino)
             fota(Fota.Dexi, Xroma.Mple)
             basic.pause(200)
@@ -604,10 +650,8 @@ namespace maqueenEasy {
     //% draggableParameters="reporter"
     //% group="ChuFlash" weight=59
     export function otanEntoli(handler: (entoli: string) => void): void {
-        bluetooth.onUartDataReceived(serial.delimiters(Delimiters.NewLine), function () {
-            let e = bluetooth.uartReadUntil(serial.delimiters(Delimiters.NewLine))
-            handler(e)
-        })
+        // η ανάγνωση γίνεται πάνω πάνω, για να δουλεύει πάντα και το ΣΤΟΠ
+        userHandler = handler
     }
 
     // ---------- Ρυθμίσεις ----------
