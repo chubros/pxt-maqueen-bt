@@ -495,6 +495,21 @@ namespace maqueenPlusV2 {
      * @param type to type ,eg: MotorType.Motor133
      */
 
+    let pidSpeed = 2
+
+    /**
+     * Ταχύτητα για τις κινήσεις PID (απόσταση και γωνία), 1 αργά έως 5 γρήγορα
+     * @param speed eg: 2
+     */
+    //% block="PID speed %speed"
+    //% speed.min=1 speed.max=5 speed.defl=2
+    //% weight=22
+    //% group="V3"
+    //% advanced=true
+    export function setPidSpeed(speed: number) {
+        pidSpeed = Math.constrain(Math.round(speed), 1, 5)
+    }
+
     //% block="set up motor type %type"
     //% weight=23
     //% group="V3"
@@ -634,7 +649,7 @@ namespace maqueenPlusV2 {
     //% group="V3"
     //% advanced=true
     export function pidControlDistance(dir: SpeedDirection, distance: number, interruption: MyInterruption) {
-        let speed =2 ;
+        let speed = pidSpeed;
         let allBuffer = pins.createBuffer(2);
         if (distance >= 6000)
             distance = 60000;
@@ -674,7 +689,7 @@ namespace maqueenPlusV2 {
     //% group="V3"
     //% advanced=true
     export function pidControlAngle(angle: number, interruption: MyInterruption) {
-        let speed = 2;
+        let speed = pidSpeed;
         let allBuffer = pins.createBuffer(2);
         allBuffer[0] = 67;
         if (angle>=0)allBuffer[1] = 1;

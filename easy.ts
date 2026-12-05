@@ -144,15 +144,24 @@ namespace maqueenEasy {
 
     // ---------- Κίνηση ----------
 
+    // ταχύτητα % (0-100) -> επίπεδο PID 1-5
+    function pidLevel(speed: number): number {
+        return Math.constrain(Math.ceil(Math.abs(speed) / 20), 1, 5)
+    }
+
     /**
-     * Πηγαίνει μπροστά ή πίσω τόσα εκατοστά και σταματάει (μετράει τις ρόδες)
+     * Πηγαίνει μπροστά ή πίσω τόσα εκατοστά και σταματάει (μετράει τις ρόδες).
+     * Πάτα το + για να διαλέξεις ταχύτητα.
      */
-    //% block="πήγαινε %kat %cm cm"
+    //% block="πήγαινε %kat %cm cm||ταχύτητα %speed \\%"
     //% cm.defl=20 cm.min=1 cm.max=500
+    //% speed.defl=40 speed.min=1 speed.max=100
+    //% expandableArgumentMode="toggle"
     //% group="Κίνηση" weight=100
-    export function pigaine(kat: Kateythinsi, cm: number): void {
+    export function pigaine(kat: Kateythinsi, cm: number, speed: number = 40): void {
         if (halted) return
         ensure()
+        maqueenPlusV2.setPidSpeed(pidLevel(speed))
         let forward = kat == Kateythinsi.Mprosta
         let cw = forward == fwdIsCW
         maqueenPlusV2.pidControlDistance(cw ? maqueenPlusV2.SpeedDirection.SpeedCW : maqueenPlusV2.SpeedDirection.SpeedCCW,
@@ -161,14 +170,18 @@ namespace maqueenEasy {
     }
 
     /**
-     * Στρίβει επί τόπου τόσες μοίρες και σταματάει (μετράει τις ρόδες)
+     * Στρίβει επί τόπου τόσες μοίρες και σταματάει (μετράει τις ρόδες).
+     * Πάτα το + για να διαλέξεις ταχύτητα.
      */
-    //% block="στρίψε %pl %deg μοίρες"
+    //% block="στρίψε %pl %deg μοίρες||ταχύτητα %speed \\%"
     //% deg.defl=90 deg.min=1 deg.max=180
+    //% speed.defl=40 speed.min=1 speed.max=100
+    //% expandableArgumentMode="toggle"
     //% group="Κίνηση" weight=99
-    export function stripse(pl: Plevra, deg: number): void {
+    export function stripse(pl: Plevra, deg: number, speed: number = 40): void {
         if (halted) return
         ensure()
+        maqueenPlusV2.setPidSpeed(pidLevel(speed))
         let d = Math.round(Math.constrain(Math.abs(deg), 1, 180))
         let right = pl == Plevra.Dexia
         let sign = (right == rightIsPlus) ? 1 : -1

@@ -1,6 +1,6 @@
 {
     "name": "maqueen-bt",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Maqueen Plus V2/V3 χωρίς ws2812b, ώστε να δουλεύει το Bluetooth (ασύρματο ανέβασμα και UART). Βασισμένο στην επέκταση της DFRobot.",
     "license": "MIT",
     "dependencies": {
