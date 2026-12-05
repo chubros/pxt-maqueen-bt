@@ -77,6 +77,7 @@ namespace maqueenEasy {
     let ready = false
     let fwdIsCW = true      // αν το «μπροστά» του PID πάει πίσω, άλλαξέ το με το block ρυθμίσεων
     let rightIsPlus = true  // αν το «δεξιά» του PID στρίβει αριστερά, άλλαξέ το με το block ρυθμίσεων
+    let turnFactor = 100     // % διόρθωση στροφής (100 = καμία)
     let lastPos = 0
     let halted = false     // γίνεται true όταν πατηθεί ΣΤΟΠ στο ChuFlash
     let userHandler: (entoli: string) => void = null
@@ -174,7 +175,7 @@ namespace maqueenEasy {
      * Πάτα το + για να διαλέξεις ταχύτητα.
      */
     //% block="στρίψε %pl %deg μοίρες||ταχύτητα %speed \\%"
-    //% deg.defl=90 deg.min=1 deg.max=180
+    //% deg.defl=90 deg.min=1 deg.max=720
     //% speed.defl=40 speed.min=1 speed.max=100
     //% expandableArgumentMode="toggle"
     //% group="Κίνηση" weight=99
@@ -182,11 +183,17 @@ namespace maqueenEasy {
         if (halted) return
         ensure()
         maqueenPlusV2.setPidSpeed(pidLevel(speed))
-        let d = Math.round(Math.constrain(Math.abs(deg), 1, 180))
         let right = pl == Plevra.Dexia
         let sign = (right == rightIsPlus) ? 1 : -1
-        maqueenPlusV2.pidControlAngle(sign * d, maqueenPlusV2.MyInterruption.NotAllowed)
-        basic.pause(100)
+        // διόρθωση από τη ρύθμιση στροφής και σπάσιμο σε κομμάτια έως 180°
+        // (το ρομπότ δέχεται έως 180° σε κάθε εντολή)
+        let total = Math.round(Math.abs(deg) * turnFactor / 100)
+        while (total > 0 && !halted) {
+            let step = Math.min(total, 180)
+            maqueenPlusV2.pidControlAngle(sign * step, maqueenPlusV2.MyInterruption.NotAllowed)
+            total -= step
+            basic.pause(100)
+        }
     }
 
     /**
@@ -677,5 +684,16 @@ namespace maqueenEasy {
     export function rythmisi(piso: boolean, strofi: boolean): void {
         fwdIsCW = !piso
         rightIsPlus = !strofi
+    }
+
+    /**
+     * Αν το «στρίψε» στρίβει λιγότερο ή περισσότερο απ' ό,τι πρέπει, διόρθωσέ το εδώ.
+     * Π.χ. αν στο 180 στρίβει μόνο 170, βάλε 106 (180 / 170 × 100).
+     */
+    //% block="ρύθμιση: διόρθωση στροφής %pososto \\%"
+    //% pososto.defl=100 pososto.min=70 pososto.max=130
+    //% group="Ρυθμίσεις" weight=9 advanced=true
+    export function rythmisiStrofis(pososto: number): void {
+        turnFactor = Math.constrain(pososto, 70, 130)
     }
 }
